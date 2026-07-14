@@ -1,0 +1,21 @@
+{
+  "name": "agent-trace-archive",
+  "version": "0.1.0",
+  "description": "Opt-in, repository-scoped archive for Codex and Claude Code transcripts",
+  "type": "module",
+  "bin": {
+    "agent-trace-archive": "bin/agent-trace-archive.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node bin/agent-trace-archive.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/2018kguo/agent-trace-archive.git"
+  }
+}

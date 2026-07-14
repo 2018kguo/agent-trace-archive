@@ -1,0 +1,13 @@
+services:
+  ingest:
+    build: .
+    ports:
+      - "8787:8787"
+    environment:
+      TRACE_ARCHIVE_TOKEN: ${TRACE_ARCHIVE_TOKEN:?Set a long random ingest token in .env}
+    volumes:
+      - trace-archive-data:/data
+    restart: unless-stopped
+
+volumes:
+  trace-archive-data:
