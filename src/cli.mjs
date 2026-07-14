@@ -10,6 +10,8 @@ import { buildSummary, formatSummary } from './report.mjs';
 import { installSchedule, uninstallSchedule } from './schedule.mjs';
 import { startServer } from './server.mjs';
 import { DEFAULT_MODEL } from './classify.mjs';
+import { exportArchive } from './export.mjs';
+import { uploadToSlack } from './slack.mjs';
 
 export async function main(argv) {
   const command = argv[0] || 'help';
@@ -23,6 +25,8 @@ export async function main(argv) {
   if (command === 'serve') return serve(args);
   if (command === 'report') return report(args);
   if (command === 'classification-limit') return setClassificationLimit(args);
+  if (command === 'export') return exportData(args);
+  if (command === 'slack-export') return exportToSlack(args);
   throw new Error(`Unknown command: ${command}. Run \`agent-trace-archive help\`.`);
 }
 
@@ -152,6 +156,38 @@ async function setClassificationLimit(args) {
   console.log(`Classification batch limit set to ${config.classification.maxPerRun} snapshots per run.`);
 }
 
+async function exportData(args) {
+  const config = await loadConfig(path.resolve(args.config || defaultConfigPath()));
+  const includeTranscripts = args['include-transcripts'] === true;
+  const suffix = includeTranscripts ? '.tar.gz' : '.jsonl.gz';
+  const outputPath = path.resolve(args.out || path.join(archiveHome(), 'exports', `agent-trace-export-${dateStamp()}${suffix}`));
+  const exported = await exportArchive({
+    archiveDirectory: config.archive.directory,
+    outputPath,
+    since: args.since,
+    repo: args.repo,
+    includeTranscripts,
+  });
+  console.log(`Exported ${exported.records} snapshots to ${exported.outputPath} (${exported.bytes} bytes, sha256 ${exported.sha256}).`);
+  return exported;
+}
+
+async function exportToSlack(args) {
+  if (args['include-transcripts']) throw new Error('slack-export is metadata-only. Use export --include-transcripts for a local full bundle.');
+  const config = await loadConfig(path.resolve(args.config || defaultConfigPath()));
+  const outputPath = path.resolve(args.out || path.join(archiveHome(), 'exports', `agent-trace-export-${dateStamp()}.jsonl.gz`));
+  const exported = await exportArchive({ archiveDirectory: config.archive.directory, outputPath, since: args.since, repo: args.repo });
+  const summary = await buildSummary(config.archive.directory, { since: args.since, repo: args.repo });
+  const token = process.env[args['token-env'] || 'SLACK_BOT_TOKEN'];
+  const uploaded = await uploadToSlack({
+    filePath: outputPath,
+    channelId: required(args, 'channel'),
+    token,
+    initialComment: (args.comment || formatSummary(summary, 'slack')).slice(0, 3900),
+  });
+  console.log(`Uploaded metadata export to Slack channel ${uploaded.channelId} as ${uploaded.fileId}: ${exported.outputPath}`);
+}
+
 async function findGitRoot(directory) {
   const result = spawnSync('git', ['-C', directory, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
   if (result.status !== 0) throw new Error(`Not a Git repository: ${directory}`);
@@ -190,6 +226,8 @@ Commands:
   unschedule                          Remove the user-level schedule.
   serve --root PATH                   Run a token-protected shared ingest service.
   report [--since ISO_DATE] [--format json|slack]
+  export [--out PATH] [--since ISO_DATE] [--repo ID] [--include-transcripts]
+  slack-export --channel CHANNEL_ID [--out PATH] [--since ISO_DATE]
   classification-limit --max NUMBER   Set pending classifications per run.
 
 By default init runs once and schedules every six hours. It archives only Codex
@@ -198,3 +236,5 @@ explicit --repo root. Use TRACE_ARCHIVE_TOKEN with --endpoint for shared ingest.
 Use --classify and OPENROUTER_API_KEY to add OpenRouter semantic tags.
 `);
 }
+
+function dateStamp() { return new Date().toISOString().replace(/[:.]/g, '-'); }

@@ -90,6 +90,33 @@ agent-trace-archive report --since 2026-07-01 --format slack
 Example output contains counts by engineer, repository, and provider, but never
 transcript text. Feed that output to an approved Slack workflow if desired.
 
+For a portable, metadata-only single file (the recommended handoff), run:
+
+```sh
+agent-trace-archive export --out ./agent-trace-metadata.jsonl.gz
+```
+
+The gzip JSONL begins with an export manifest and then has one metadata record
+per immutable snapshot. It is convenient to import into a data warehouse,
+SQLite/DuckDB, or a notebook. A full raw-transcript bundle is intentionally a
+separate opt-in command:
+
+```sh
+agent-trace-archive export --include-transcripts --out ./agent-traces.tar.gz
+```
+
+To post the metadata-only export and its aggregate summary into an approved
+Slack channel, give the command a channel ID (not a channel name). The bot needs
+the `files:write` scope and membership in that channel:
+
+```sh
+export SLACK_BOT_TOKEN='xoxb-...'
+agent-trace-archive slack-export --channel C01234567
+```
+
+The Slack flow uses Slack's current external-upload sequence, and never uploads
+raw transcript bundles.
+
 ## Operations
 
 - `agent-trace-archive run` reads only changed source files. A session that is
