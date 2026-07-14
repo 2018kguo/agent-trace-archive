@@ -173,17 +173,18 @@ async function exportData(args) {
 }
 
 async function exportToSlack(args) {
-  if (args['include-transcripts']) throw new Error('slack-export is metadata-only. Use export --include-transcripts for a local full bundle.');
   const config = await loadConfig(path.resolve(args.config || defaultConfigPath()));
-  const outputPath = path.resolve(args.out || path.join(archiveHome(), 'exports', `agent-trace-export-${dateStamp()}.jsonl.gz`));
-  const exported = await exportArchive({ archiveDirectory: config.archive.directory, outputPath, since: args.since, repo: args.repo });
+  const includeTranscripts = args['include-transcripts'] === true;
+  const suffix = includeTranscripts ? '.tar.gz' : '.jsonl.gz';
+  const outputPath = path.resolve(args.out || path.join(archiveHome(), 'exports', `agent-trace-export-${dateStamp()}${suffix}`));
+  const exported = await exportArchive({ archiveDirectory: config.archive.directory, outputPath, since: args.since, repo: args.repo, includeTranscripts });
   const summary = await buildSummary(config.archive.directory, { since: args.since, repo: args.repo });
   const token = process.env[args['token-env'] || 'SLACK_BOT_TOKEN'];
   const uploaded = await uploadToSlack({
     filePath: outputPath,
     channelId: required(args, 'channel'),
     token,
-    initialComment: (args.comment || formatSummary(summary, 'slack')).slice(0, 3900),
+    initialComment: (args.comment || `${includeTranscripts ? 'Raw transcript bundle attached.\n' : 'Metadata-only export attached.\n'}${formatSummary(summary, 'slack')}`).slice(0, 3900),
   });
   console.log(`Uploaded metadata export to Slack channel ${uploaded.channelId} as ${uploaded.fileId}: ${exported.outputPath}`);
 }
@@ -227,7 +228,7 @@ Commands:
   serve --root PATH                   Run a token-protected shared ingest service.
   report [--since ISO_DATE] [--format json|slack]
   export [--out PATH] [--since ISO_DATE] [--repo ID] [--include-transcripts]
-  slack-export --channel CHANNEL_ID [--out PATH] [--since ISO_DATE]
+  slack-export --channel CHANNEL_ID [--out PATH] [--since ISO_DATE] [--include-transcripts]
   classification-limit --max NUMBER   Set pending classifications per run.
 
 By default init runs once and schedules every six hours. It archives only Codex

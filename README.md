@@ -105,17 +105,24 @@ separate opt-in command:
 agent-trace-archive export --include-transcripts --out ./agent-traces.tar.gz
 ```
 
-To post the metadata-only export and its aggregate summary into an approved
-Slack channel, give the command a channel ID (not a channel name). The bot needs
-the `files:write` scope and membership in that channel:
+To post an export and its aggregate summary into an approved Slack channel, give
+the command a channel ID (not a channel name). The bot needs the `files:write`
+scope and membership in that channel:
 
 ```sh
 export SLACK_BOT_TOKEN='xoxb-...'
 agent-trace-archive slack-export --channel C01234567
 ```
 
-The Slack flow uses Slack's current external-upload sequence, and never uploads
-raw transcript bundles.
+That sends the metadata-only JSONL gzip. To deliberately send raw transcripts,
+make the data-bearing choice explicit:
+
+```sh
+agent-trace-archive slack-export --channel C01234567 --include-transcripts
+```
+
+The raw option uploads the full `.tar.gz` session bundle. The Slack flow uses
+Slack's current external-upload sequence.
 
 ## Operations
 
